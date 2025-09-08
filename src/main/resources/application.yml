@@ -1,0 +1,26 @@
+#---
+## Using spring-ai-starter-mcp-server-webmvc
+#spring:
+#  ai:
+#    mcp:
+#      server:
+#        enabled: true
+#        name: webmvc-mcp-server
+#        version: 1.0.0
+#        type: SYNC
+#        capabilities:
+#          tool: true                # 启用工具功能
+#        sse-message-endpoint: /mcp/messages
+#
+#
+#---
+## Using spring-ai-starter-mcp-server-webflux
+#spring:
+#  ai:
+#    mcp:
+#      server:
+#        enabled: true
+#        name: webflux-mcp-server
+#        version: 1.0.0
+#        type: ASYNC  # Recommended for reactive applications
+#        sse-message-endpoint: /mcp/messages

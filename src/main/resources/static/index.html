@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spring AI MCP Server Demo</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+
+        .container {
+            background: white;
+            border-radius: 10px;
+            padding: 30px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .section {
+            margin-bottom: 30px;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            background-color: #fafafa;
+        }
+
+        .section h3 {
+            color: #555;
+            margin-top: 0;
+        }
+
+        input[type="text"] {
+            width: 70%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 16px;
+        }
+
+        button {
+            padding: 10px 20px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-left: 10px;
+        }
+
+        button:hover {
+            background-color: #0056b3;
+        }
+
+        .response {
+            margin-top: 15px;
+            padding: 15px;
+            background-color: #e9ecef;
+            border-radius: 4px;
+            white-space: pre-wrap;
+            min-height: 50px;
+        }
+
+        .sse-response {
+            margin-top: 15px;
+            padding: 15px;
+            background-color: #d4edda;
+            border-radius: 4px;
+            white-space: pre-wrap;
+            min-height: 50px;
+            border-left: 4px solid #28a745;
+        }
+
+        .api-info {
+            background-color: #fff3cd;
+            border: 1px solid #ffeaa7;
+            border-radius: 4px;
+            padding: 15px;
+            margin-bottom: 20px;
+        }
+
+        .api-info h4 {
+            margin-top: 0;
+            color: #856404;
+        }
+
+        .api-endpoint {
+            font-family: monospace;
+            background-color: #f8f9fa;
+            padding: 5px 10px;
+            border-radius: 3px;
+            margin: 5px 0;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 5px;
+        }
+
+        .status-online {
+            background-color: #28a745;
+        }
+
+        .status-offline {
+            background-color: #dc3545;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>🚀 Spring AI MCP Server Demo</h1>
+
+        <div class="api-info">
+            <h4>📋 MCP Server API 接口说明</h4>
+            <div class="api-endpoint">GET /api/mcp/locations - 获取支持的地区列表</div>
+            <div class="api-endpoint">GET /api/mcp/weather/{location} - 天气预报查询</div>
+            <div class="api-endpoint">GET /api/mcp/specialty/{location} - 特产查询</div>
+            <div class="api-endpoint">GET /api/mcp/weather/batch?locations=北京,上海 - 批量天气查询</div>
+            <div class="api-endpoint">GET /api/mcp/specialty/batch?locations=北京,上海 - 批量特产查询</div>
+            <div class="api-endpoint">GET /api/mcp/status - 服务器状态</div>
+            <div class="api-endpoint">GET /api/sse/weather/{location} - SSE流式天气查询</div>
+            <div class="api-endpoint">GET /api/sse/specialty/{location} - SSE流式特产查询</div>
+            <div class="api-endpoint">GET /api/sse/status - SSE流式服务器状态</div>
+        </div>
+
+        <div class="section">
+            <h3>🌤️ 天气预报查询</h3>
+            <p>输入地区名称，获取模拟的天气预报信息。</p>
+            <input type="text" id="weatherInput" placeholder="请输入地区名称..." value="北京">
+            <button onclick="getWeather()">查询天气</button>
+            <div id="weatherResponse" class="response"></div>
+        </div>
+
+        <div class="section">
+            <h3>🍜 特产查询</h3>
+            <p>输入地区名称，获取该地区的特色美食和特产信息。</p>
+            <input type="text" id="specialtyInput" placeholder="请输入地区名称..." value="成都">
+            <button onclick="getSpecialty()">查询特产</button>
+            <div id="specialtyResponse" class="response"></div>
+        </div>
+
+        <div class="section">
+            <h3>📡 SSE 流式天气查询</h3>
+            <p>体验实时流式响应，天气信息会逐字显示。</p>
+            <input type="text" id="sseWeatherInput" placeholder="请输入地区名称..." value="上海">
+            <button onclick="streamWeather()">流式天气查询</button>
+            <div id="sseWeatherResponse" class="sse-response"></div>
+        </div>
+
+        <div class="section">
+            <h3>📡 SSE 流式特产查询</h3>
+            <p>体验实时流式响应，特产信息会逐字显示。</p>
+            <input type="text" id="sseSpecialtyInput" placeholder="请输入地区名称..." value="广州">
+            <button onclick="streamSpecialty()">流式特产查询</button>
+            <div id="sseSpecialtyResponse" class="sse-response"></div>
+        </div>
+
+        <div class="section">
+            <h3>📊 服务器状态监控</h3>
+            <p>实时监控MCP Server运行状态。</p>
+            <button onclick="getServerStatus()">获取状态</button>
+            <button onclick="streamServerStatus()">流式状态监控</button>
+            <div id="statusResponse" class="response"></div>
+            <div id="sseStatusResponse" class="sse-response"></div>
+        </div>
+
+        <div class="section">
+            <h3>🔄 批量查询</h3>
+            <p>批量查询多个地区的天气和特产信息。</p>
+            <input type="text" id="batchInput" placeholder="请输入地区名称，用逗号分隔..." value="北京,上海,广州">
+            <button onclick="getBatchWeather()">批量天气查询</button>
+            <button onclick="getBatchSpecialty()">批量特产查询</button>
+            <button onclick="streamBatchWeather()">流式批量天气</button>
+            <button onclick="streamBatchSpecialty()">流式批量特产</button>
+            <div id="batchResponse" class="response"></div>
+            <div id="sseBatchResponse" class="sse-response"></div>
+        </div>
+
+        <div class="section">
+            <h3>📍 支持的地区列表</h3>
+            <button onclick="getSupportedLocations()">获取支持地区</button>
+            <div id="locationsResponse" class="response"></div>
+        </div>
+    </div>
+
+    <script>
+        // 天气预报查询
+        async function getWeather() {
+            const input = document.getElementById('weatherInput');
+            const response = document.getElementById('weatherResponse');
+
+            if (!input.value.trim()) {
+                alert('请输入地区名称');
+                return;
+            }
+
+            response.textContent = '正在查询...';
+
+            try {
+                const res = await fetch(`/api/mcp/weather/${encodeURIComponent(input.value)}`);
+                const data = await res.json();
+
+                if (data.success) {
+                    const weather = data.data;
+                    let result = `地区: ${weather.location}\n`;
+                    result += `温度: ${weather.temperature}\n`;
+                    result += `天气: ${weather.weather}\n`;
+                    result += `湿度: ${weather.humidity}\n`;
+                    result += `风速: ${weather.windSpeed}\n`;
+                    result += `更新时间: ${weather.updateTime}`;
+                    response.textContent = result;
+                } else {
+                    response.textContent = '查询失败: ' + data.message;
+                }
+            } catch (error) {
+                response.textContent = '错误: ' + error.message;
+            }
+        }
+
+        // 特产查询
+        async function getSpecialty() {
+            const input = document.getElementById('specialtyInput');
+            const response = document.getElementById('specialtyResponse');
+
+            if (!input.value.trim()) {
+                alert('请输入地区名称');
+                return;
+            }
+
+            response.textContent = '正在查询...';
+
+            try {
+                const res = await fetch(`/api/mcp/specialty/${encodeURIComponent(input.value)}`);
+                const data = await res.json();
+
+                if (data.success) {
+                    const specialty = data.data;
+                    let result = `地区: ${specialty.location}\n`;
+                    result += `菜系: ${specialty.category}\n`;
+                    result += `特色美食:\n`;
+                    specialty.specialties.forEach(item => {
+                        result += `- ${item}\n`;
+                    });
+                    result += `简介: ${specialty.description}`;
+                    response.textContent = result;
+                } else {
+                    response.textContent = '查询失败: ' + data.message;
+                }
+            } catch (error) {
+                response.textContent = '错误: ' + error.message;
+            }
+        }
+
+        // SSE流式天气查询
+        function streamWeather() {
+            const input = document.getElementById('sseWeatherInput');
+            const response = document.getElementById('sseWeatherResponse');
+
+            if (!input.value.trim()) {
+                alert('请输入地区名称');
+                return;
+            }
+
+            response.textContent = '';
+
+            const eventSource = new EventSource(`/api/sse/weather/${encodeURIComponent(input.value)}`);
+
+            eventSource.onmessage = function (event) {
+                response.textContent += event.data;
+            };
+
+            eventSource.onerror = function (event) {
+                response.textContent += '\n\n连接错误，请重试';
+                eventSource.close();
+            };
+
+            // 10秒后自动关闭连接
+            setTimeout(() => {
+                eventSource.close();
+            }, 10000);
+        }
+
+        // SSE流式特产查询
+        function streamSpecialty() {
+            const input = document.getElementById('sseSpecialtyInput');
+            const response = document.getElementById('sseSpecialtyResponse');
+
+            if (!input.value.trim()) {
+                alert('请输入地区名称');
+                return;
+            }
+
+            response.textContent = '';
+
+            const eventSource = new EventSource(`/api/sse/specialty/${encodeURIComponent(input.value)}`);
+
+            eventSource.onmessage = function (event) {
+                response.textContent += event.data;
+            };
+
+            eventSource.onerror = function (event) {
+                response.textContent += '\n\n连接错误，请重试';
+                eventSource.close();
+            };
+
+            // 10秒后自动关闭连接
+            setTimeout(() => {
+                eventSource.close();
+            }, 10000);
+        }
+
+        // 获取服务器状态
+        async function getServerStatus() {
+            const response = document.getElementById('statusResponse');
+            response.textContent = '正在获取状态...';
+
+            try {
+                const res = await fetch('/api/mcp/status');
+                const data = await res.json();
+
+                if (data.success) {
+                    const status = data.data;
+                    let result = `服务器名称: ${status.serverName}\n`;
+                    result += `版本: ${status.version}\n`;
+                    result += `状态: ${status.status}\n`;
+                    result += `支持地区数量: ${status.supportedLocations}\n`;
+                    result += `时间戳: ${new Date(status.timestamp).toLocaleString()}`;
+                    response.textContent = result;
+                } else {
+                    response.textContent = '获取状态失败: ' + data.message;
+                }
+            } catch (error) {
+                response.textContent = '错误: ' + error.message;
+            }
+        }
+
+        // SSE流式服务器状态
+        function streamServerStatus() {
+            const response = document.getElementById('sseStatusResponse');
+            response.textContent = '';
+
+            const eventSource = new EventSource('/api/sse/status');
+
+            eventSource.onmessage = function (event) {
+                response.textContent += event.data;
+            };
+
+            eventSource.onerror = function (event) {
+                response.textContent += '\n\n连接错误，请重试';
+                eventSource.close();
+            };
+
+            // 30秒后自动关闭连接
+            setTimeout(() => {
+                eventSource.close();
+            }, 30000);
+        }
+
+        // 批量天气查询
+        async function getBatchWeather() {
+            const input = document.getElementById('batchInput');
+            const response = document.getElementById('batchResponse');
+
+            if (!input.value.trim()) {
+                alert('请输入地区名称');
+                return;
+            }
+
+            response.textContent = '正在批量查询...';
+
+            try {
+                const res = await fetch(`/api/mcp/weather/batch?locations=${encodeURIComponent(input.value)}`);
+                const data = await res.json();
+
+                if (data.success) {
+                    const weatherList = data.data;
+                    let result = '批量天气查询结果:\n\n';
+                    weatherList.forEach(weather => {
+                        result += `=== ${weather.location} ===\n`;
+                        result += `温度: ${weather.temperature}\n`;
+                        result += `天气: ${weather.weather}\n`;
+                        result += `湿度: ${weather.humidity}\n`;
+                        result += `风速: ${weather.windSpeed}\n\n`;
+                    });
+                    response.textContent = result;
+                } else {
+                    response.textContent = '批量查询失败: ' + data.message;
+                }
+            } catch (error) {
+                response.textContent = '错误: ' + error.message;
+            }
+        }
+
+        // 批量特产查询
+        async function getBatchSpecialty() {
+            const input = document.getElementById('batchInput');
+            const response = document.getElementById('batchResponse');
+
+            if (!input.value.trim()) {
+                alert('请输入地区名称');
+                return;
+            }
+
+            response.textContent = '正在批量查询...';
+
+            try {
+                const res = await fetch(`/api/mcp/specialty/batch?locations=${encodeURIComponent(input.value)}`);
+                const data = await res.json();
+
+                if (data.success) {
+                    const specialtyList = data.data;
+                    let result = '批量特产查询结果:\n\n';
+                    specialtyList.forEach(specialty => {
+                        result += `=== ${specialty.location} ===\n`;
+                        result += `菜系: ${specialty.category}\n`;
+                        result += `特色美食: ${specialty.specialties.join('、')}\n`;
+                        result += `简介: ${specialty.description}\n\n`;
+                    });
+                    response.textContent = result;
+                } else {
+                    response.textContent = '批量查询失败: ' + data.message;
+                }
+            } catch (error) {
+                response.textContent = '错误: ' + error.message;
+            }
+        }
+
+        // SSE流式批量天气查询
+        function streamBatchWeather() {
+            const input = document.getElementById('batchInput');
+            const response = document.getElementById('sseBatchResponse');
+
+            if (!input.value.trim()) {
+                alert('请输入地区名称');
+                return;
+            }
+
+            response.textContent = '';
+
+            const eventSource = new EventSource(`/api/sse/weather/batch?locations=${encodeURIComponent(input.value)}`);
+
+            eventSource.onmessage = function (event) {
+                response.textContent += event.data;
+            };
+
+            eventSource.onerror = function (event) {
+                response.textContent += '\n\n连接错误，请重试';
+                eventSource.close();
+            };
+
+            // 30秒后自动关闭连接
+            setTimeout(() => {
+                eventSource.close();
+            }, 30000);
+        }
+
+        // SSE流式批量特产查询
+        function streamBatchSpecialty() {
+            const input = document.getElementById('batchInput');
+            const response = document.getElementById('sseBatchResponse');
+
+            if (!input.value.trim()) {
+                alert('请输入地区名称');
+                return;
+            }
+
+            response.textContent = '';
+
+            const eventSource = new EventSource(`/api/sse/specialty/batch?locations=${encodeURIComponent(input.value)}`);
+
+            eventSource.onmessage = function (event) {
+                response.textContent += event.data;
+            };
+
+            eventSource.onerror = function (event) {
+                response.textContent += '\n\n连接错误，请重试';
+                eventSource.close();
+            };
+
+            // 30秒后自动关闭连接
+            setTimeout(() => {
+                eventSource.close();
+            }, 30000);
+        }
+
+        // 获取支持的地区列表
+        async function getSupportedLocations() {
+            const response = document.getElementById('locationsResponse');
+            response.textContent = '正在获取支持地区...';
+
+            try {
+                const res = await fetch('/api/mcp/locations');
+                const data = await res.json();
+
+                if (data.success) {
+                    const locations = data.data;
+                    let result = `支持的地区列表 (共${locations.length}个):\n\n`;
+                    locations.forEach((location, index) => {
+                        result += `${index + 1}. ${location}\n`;
+                    });
+                    response.textContent = result;
+                } else {
+                    response.textContent = '获取地区列表失败: ' + data.message;
+                }
+            } catch (error) {
+                response.textContent = '错误: ' + error.message;
+            }
+        }
+
+        // 回车键发送
+        document.addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') {
+                const target = e.target;
+                if (target.id === 'weatherInput') getWeather();
+                if (target.id === 'specialtyInput') getSpecialty();
+                if (target.id === 'sseWeatherInput') streamWeather();
+                if (target.id === 'sseSpecialtyInput') streamSpecialty();
+                if (target.id === 'batchInput') getBatchWeather();
+            }
+        });
+
+        // 页面加载时自动获取支持的地区列表
+        window.onload = function () {
+            getSupportedLocations();
+        };
+    </script>
+</body>
+
+</html>
