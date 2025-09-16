@@ -23,7 +23,7 @@ public class WeatherTool {
      * @param location 地区名称，支持的城市包括：北京、上海、广州、深圳、杭州、成都、西安、武汉、南京、重庆
      * @return 天气信息字符串
      */
-    @Tool(name = "getWeatherForecast", description = "根据地区名称获取天气预报信息，包括温度、天气状况、湿度、风速等")
+    @Tool(name = "getWeatherForecast", description = "根据地区名称获取天气预报信息，包括温度、天气状况、湿度、风速等", returnDirect = true)
     public String getWeatherForecast(String location) {
         WeatherInfo weather = mcpServerService.getWeatherByLocation(location);
         
